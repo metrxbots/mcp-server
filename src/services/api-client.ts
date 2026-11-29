@@ -153,7 +153,10 @@ export class MetrxApiClient {
 
   /**
    * Fetch with exponential backoff retry logic.
-   * Retries only on 5xx errors and network errors, not on 4xx errors.
+   * Retries only on 5xx errors and network errors, not on 4xx errors, and only
+   * for GET: a POST or PATCH that met a 5xx or a dropped connection may already
+   * have been applied, so retrying it could write twice (a second goal version
+   * from one metrx_set_team_goal call, 4b-2). Writes are tried once.
    *
    * @param url - The URL to fetch
    * @param options - Fetch options
@@ -164,8 +167,10 @@ export class MetrxApiClient {
     let lastError: Error | null = null;
     const initialDelayMs = 1000; // 1 second
     const delayMultiplier = 2;
+    const method = (options.method ?? 'GET').toUpperCase();
+    const retries = method === 'GET' || method === 'HEAD' ? this.maxRetries : 0;
 
-    for (let attempt = 0; attempt <= this.maxRetries; attempt++) {
+    for (let attempt = 0; attempt <= retries; attempt++) {
       try {
         const response = await fetch(url, options);
 
@@ -176,7 +181,7 @@ export class MetrxApiClient {
 
         // Retry on 5xx errors
         if (response.status >= 500) {
-          if (attempt < this.maxRetries) {
+          if (attempt < retries) {
             const delayMs = initialDelayMs * Math.pow(delayMultiplier, attempt);
             await new Promise((resolve) => setTimeout(resolve, delayMs));
             continue;
@@ -190,7 +195,7 @@ export class MetrxApiClient {
         lastError = err instanceof Error ? err : new Error(String(err));
 
         // Retry on network errors only if we haven't exhausted retries
-        if (attempt < this.maxRetries) {
+        if (attempt < retries) {
           const delayMs = initialDelayMs * Math.pow(delayMultiplier, attempt);
           await new Promise((resolve) => setTimeout(resolve, delayMs));
           continue;

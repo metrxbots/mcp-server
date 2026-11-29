@@ -70,7 +70,7 @@ export function registerUpgradeBusinessCaseTools(server: McpServer, client: Metr
       description:
         'Generate a personalized ROI business case for paying for Metrx. Uses real usage data to ' +
         'quantify optimization potential, then recommends Verify (a buyable per-verdict proof — no ' +
-        'verdict, no charge) and Platform (priced to your managed LLM spend; talk to us). Ideal for ' +
+        'verdict, no charge) and Platform (priced to your managed AI spend: API usage plus paid seats; talk to us). Ideal for ' +
         'agents that received a 402 and want a compelling proposal for their operator. Legacy ' +
         'Lite/Pro tiers are retired and never recommended. Returns structured data plus a report.',
       inputSchema: {
@@ -239,7 +239,7 @@ function formatBusinessCaseReport(bc: UpgradeBusinessCase, dashboard: DashboardS
       'your own production traffic. No verdict, no charge.'
   );
   lines.push(
-    '**Platform — priced to your managed LLM spend (talk to us)**: continuous optimization, ' +
+    '**Platform — priced to your managed AI spend: API usage plus paid seats (talk to us)**: continuous optimization, ' +
       'attribution, P&L, and ROI once the proof lands.'
   );
   lines.push(`**Identified Monthly Savings**: ${savingsText}`);

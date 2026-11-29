@@ -30,6 +30,7 @@ import { registerLoopMetricsTools } from './tools/loop-metrics.js';
 import { registerContractTools } from './tools/contracts.js';
 import { registerWorkforceTools } from './tools/workforce.js';
 import { registerSelfTools } from './tools/self.js';
+import { registerTeamTools } from './tools/team.js';
 import { RateLimiter } from './middleware/rate-limiter.js';
 import {
   mcpToolSummary,
@@ -56,8 +57,8 @@ import {
  * authMode 'oauth': a signed-in user through an OAuth connector
  *   (/api/mcp/connect). Every tool except MCP_KEY_ONLY_TOOLS; descriptions
  *   carry no API-key sentence (the user has no key; their role still applies).
- *   This is the ONLY mode that lists MCP_OAUTH_ONLY_TOOLS (the self view): its
- *   routes are about the signed-in person and refuse API keys.
+ *   This is the ONLY mode that lists MCP_OAUTH_ONLY_TOOLS (the self and team
+ *   views): their routes act as the signed-in person and refuse API keys.
  * toolSet: a named subset (`tools/list ?set=workforce`); undefined = the full
  *   registry. Applied after the auth filter.
  * isDemo: append the demo CTA every fifth call (stdio --demo).
@@ -291,6 +292,8 @@ export function createMcpServer(
   registerWorkforceTools(server as any, client, { authMode });
   // Self view: listed for OAuth callers only (the factory skips it otherwise).
   registerSelfTools(server as any, client);
+  // Team view (4b-2): OAuth-only like the self view; never a person.
+  registerTeamTools(server as any, client);
 
   // ── MCP Prompts ──
   // Pre-built prompt templates that help users interact with Metrx tools.

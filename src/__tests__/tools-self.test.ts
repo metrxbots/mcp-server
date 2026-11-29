@@ -57,8 +57,10 @@ const NOTICES = {
 describe('get_my_access', () => {
   it('registers once, read-only, with an optional bounded notices_limit', () => {
     const { server, config } = setup(async () => ({ data: {} }));
-    expect(server.registerTool).toHaveBeenCalledTimes(1);
-    expect(MCP_TOOLS_BY_DOMAIN.self).toEqual(['get_my_access']);
+    // The module registers get_my_access and (4b-2) get_my_ai_work, each once.
+    const names = server.registerTool.mock.calls.map(([n]: [string]) => n);
+    expect(names).toEqual(['get_my_access', 'get_my_ai_work']);
+    expect(MCP_TOOLS_BY_DOMAIN.self).toEqual(['get_my_access', 'get_my_ai_work']);
     expect(config.annotations.readOnlyHint).toBe(true);
     const limit = config.inputSchema.notices_limit;
     expect(limit.parse(undefined)).toBe(20);

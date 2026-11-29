@@ -232,6 +232,24 @@ describe('MetrxApiClient', () => {
       expect(result.data).toEqual(responseData);
     });
 
+    it('never retries a POST on a 5xx (a write may already have landed)', async () => {
+      (global.fetch as any).mockResolvedValue({
+        ok: false,
+        status: 503,
+        text: async () => '{"error":"unavailable"}',
+      });
+      const result = await client.post('/team/goals', { team_id: 't' });
+      expect(global.fetch).toHaveBeenCalledTimes(1);
+      expect(result.status).toBe(503);
+    });
+
+    it('never retries a POST after a dropped connection', async () => {
+      (global.fetch as any).mockRejectedValue(new Error('socket hang up'));
+      const result = await client.post('/team/goals', { team_id: 't' });
+      expect(global.fetch).toHaveBeenCalledTimes(1);
+      expect(result.error).toBeDefined();
+    });
+
     it('should handle POST without body', async () => {
       (global.fetch as any).mockResolvedValueOnce({
         ok: true,

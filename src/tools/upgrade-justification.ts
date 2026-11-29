@@ -4,7 +4,7 @@
  * Generates an ROI report explaining why paying for Metrx makes sense based on
  * current usage. V3 (spec R5): the legacy Lite/Pro tiers are RETIRED — the paid
  * offers are Verify (a buyable per-verdict wedge: "no verdict, no charge") and
- * Platform (the primary offer, priced to the customer's managed LLM spend and
+ * Platform (the primary offer, priced to the customer's managed AI spend (API usage plus paid seats) and
  * quoted per-prospect, so it is presented as "talk to us", never a public band
  * number). This report retargets accordingly and quotes no retired prices.
  */
@@ -28,7 +28,7 @@ export function registerUpgradeJustificationTools(server: McpServer, client: Met
       description:
         'Generate an ROI report explaining why paying for Metrx makes sense based on current usage. ' +
         'Analyzes usage and optimization potential, then recommends Verify (a buyable per-verdict ' +
-        'proof — no verdict, no charge) and Platform (priced to your managed LLM spend; talk to us). ' +
+        'proof — no verdict, no charge) and Platform (priced to your managed AI spend: API usage plus paid seats; talk to us). ' +
         'Legacy Lite/Pro tiers are retired and never recommended.',
       inputSchema: {
         period_days: z
@@ -119,8 +119,12 @@ function formatUpgradeJustification(
   lines.push('- No verdict, no charge — a safe programmatic bet.');
   lines.push('- The front door: prove the savings are real before you commit to more.');
   lines.push('');
-  lines.push('**Platform — priced to your managed LLM spend (talk to us):**');
-  lines.push('- A monthly platform fee, indexed to what you spend on LLMs.');
+  lines.push(
+    '**Platform — priced to your managed AI spend: API usage plus paid seats (talk to us):**'
+  );
+  lines.push(
+    '- A monthly platform fee, indexed to your managed AI spend: API usage plus paid seats.'
+  );
   lines.push('- Full optimization, attribution, P&L, ROI tracking, alerts, and history.');
   lines.push('- Your price is quoted from your own spend — reach out for your number.');
   lines.push('');
