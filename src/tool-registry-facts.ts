@@ -61,7 +61,11 @@ export const MCP_TOOLS_BY_DOMAIN = {
   // Self view (enterprise foundation): what Metrx holds about the signed-in
   // person and who opened their page. OAuth-only (MCP_OAUTH_ONLY_TOOLS): both
   // routes it calls refuse API keys.
-  self: ['get_my_access'],
+  // Team AI-use 4b-2 (plan §5): get_my_ai_work, the person's own weeks and rights.
+  self: ['get_my_access', 'get_my_ai_work'],
+  // Team AI-use 4b-2 (plan §5, §14.6): a team's figures (never a person) and its
+  // goal. OAuth-only like self: both routes refuse API keys.
+  team: ['get_team_scorecard', 'set_team_goal'],
   'upgrade-business-case': ['get_upgrade_business_case'],
   'upgrade-justification': ['get_upgrade_justification'],
   'verify-billing': ['get_balance', 'buy_verification', 'verify_switch'],
@@ -188,6 +192,11 @@ export const MCP_TOOL_SCOPES: Record<string, McpToolScope> = {
   // self. OAuth-only: no API key can call it (the routes refuse keys), so the
   // scope is the uniform-axis placeholder, never presented to a key holder.
   get_my_access: 'read',
+  get_my_ai_work: 'read',
+  // team (4b-2). OAuth-only too; set_team_goal POSTs /team/goals (no
+  // requireAdmin: who may publish is decided in SQL), so 'write'.
+  get_team_scorecard: 'read',
+  set_team_goal: 'write',
 };
 
 /** Look up a tool's declared scope by prefixed or unprefixed name. */
@@ -280,16 +289,21 @@ export const MCP_KEY_ONLY_TOOLS: readonly McpToolName[] = ['buy_verification'];
 
 /**
  * The mirror of MCP_KEY_ONLY_TOOLS: tools ONLY an OAuth connector gets. They
- * answer about the signed-in PERSON (GET /api/me, /api/me/notices), and those
- * routes refuse API keys (403 api_key_refused), so a key holder could not call
- * them. The server factory lists them only when authMode is 'oauth'; the
+ * answer about, or act as, the signed-in PERSON (GET /api/me, /api/me/notices,
+ * /api/me/ai-work, /api/team/scorecard, POST /api/team/goals), and those routes
+ * refuse API keys (403 api_key_refused), so a key holder could not call them. The server factory lists them only when authMode is 'oauth'; the
  * keyless/public transport and an API-key session never see them in tools/list.
  * They count in MCP_TOOL_COUNT (they are registered), and the npm package
  * ships them, but a key user of the package will not see them in tools/list.
  * Their auth mode stays 'key' in MCP_TOOL_AUTH (not keyless; the axis has no
  * 'oauth' value because it describes what a TOOL needs from a key transport).
  */
-export const MCP_OAUTH_ONLY_TOOLS: readonly McpToolName[] = ['get_my_access'];
+export const MCP_OAUTH_ONLY_TOOLS: readonly McpToolName[] = [
+  'get_my_access',
+  'get_my_ai_work',
+  'get_team_scorecard',
+  'set_team_goal',
+];
 
 /** True when a tool is listed for OAuth connectors only (prefixed or bare name). */
 export function mcpToolOAuthOnly(name: string): boolean {
@@ -326,10 +340,17 @@ export const WORKFORCE_TOOL_SET: ReadonlySet<McpToolName> = new Set<McpToolName>
 ]);
 
 /**
- * The employee's self view: `tools/list ?set=self`. Exactly the OAuth-only
- * self tool. The hosted route forces this set for the `employee` role.
+ * The employee's self view: `tools/list ?set=self`. The hosted route forces
+ * this set for the `employee` role. The two self tools, plus the team
+ * scorecard (4b-2 §14.6): an employee who manages a team sees its figures, one
+ * who manages none gets an empty list. Never set_team_goal (§14.7: employees
+ * do not edit goals).
  */
-export const SELF_TOOL_SET: ReadonlySet<McpToolName> = new Set<McpToolName>(['get_my_access']);
+export const SELF_TOOL_SET: ReadonlySet<McpToolName> = new Set<McpToolName>([
+  'get_my_access',
+  'get_my_ai_work',
+  'get_team_scorecard',
+]);
 
 export const MCP_TOOL_SETS = { workforce: WORKFORCE_TOOL_SET, self: SELF_TOOL_SET } as const;
 export type McpToolSetName = keyof typeof MCP_TOOL_SETS;

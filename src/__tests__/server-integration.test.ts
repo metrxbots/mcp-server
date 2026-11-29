@@ -516,27 +516,45 @@ describe('Tool scopes (W1-4b)', () => {
     expect(mcpToolOAuthAllowed('no_such_tool')).toBe(false);
   });
 
-  it('the self view is OAuth-only: hidden in key and public modes, present in oauth, key-only tools stay hidden', () => {
-    expect(MCP_OAUTH_ONLY_TOOLS).toEqual(['get_my_access']);
+  it('the self and team views are OAuth-only: hidden in key and public modes, present in oauth, key-only tools stay hidden', () => {
+    expect(MCP_OAUTH_ONLY_TOOLS).toEqual([
+      'get_my_access',
+      'get_my_ai_work',
+      'get_team_scorecard',
+      'set_team_goal',
+    ]);
     expect(mcpToolOAuthOnly('metrx_get_my_access')).toBe(true);
     expect(mcpToolOAuthOnly('get_cost_summary')).toBe(false);
     const list = (opts?: any) =>
       Object.keys(
         (createMcpServer(fakeClient as any, opts) as any)._registeredTools as Record<string, any>
       );
-    expect(list()).not.toContain('metrx_get_my_access');
-    expect(list({ authMode: 'key' })).not.toContain('metrx_get_my_access');
-    expect(list({ authMode: 'public' })).not.toContain('metrx_get_my_access');
-    expect(list({ authMode: 'oauth' })).toContain('metrx_get_my_access');
+    for (const bare of MCP_OAUTH_ONLY_TOOLS) {
+      const name = `metrx_${bare}`;
+      expect(mcpToolOAuthOnly(name), name).toBe(true);
+      expect(list(), name).not.toContain(name);
+      expect(list({ authMode: 'key' }), name).not.toContain(name);
+      expect(list({ authMode: 'public' }), name).not.toContain(name);
+      expect(list({ authMode: 'oauth' }), name).toContain(name);
+    }
     expect(list({ authMode: 'oauth' })).not.toContain('metrx_buy_verification');
     // Listed means described without the API-key sentence, with its scope in _meta.
     const tool = (createMcpServer(fakeClient as any, { authMode: 'oauth' }) as any)
       ._registeredTools['metrx_get_my_access'];
     expect(tool.description).not.toMatch(/API key with/);
     expect(tool._meta['metrx/auth_mode']).toBe('key');
-    // The named set is exactly the self tool; only oauth can fill it.
-    expect([...MCP_TOOL_SETS.self]).toEqual(['get_my_access']);
-    expect(list({ authMode: 'oauth', toolSet: 'self' })).toEqual(['metrx_get_my_access']);
+    // The named set is the two self tools plus the team scorecard (4b-2
+    // §14.6), never set_team_goal; only oauth can fill it.
+    expect([...MCP_TOOL_SETS.self]).toEqual([
+      'get_my_access',
+      'get_my_ai_work',
+      'get_team_scorecard',
+    ]);
+    expect(list({ authMode: 'oauth', toolSet: 'self' }).sort()).toEqual([
+      'metrx_get_my_access',
+      'metrx_get_my_ai_work',
+      'metrx_get_team_scorecard',
+    ]);
     expect(list({ authMode: 'key', toolSet: 'self' })).toEqual([]);
     expect(list({ authMode: 'public', toolSet: 'self' })).toEqual([]);
   });

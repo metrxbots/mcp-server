@@ -13,6 +13,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Changed
 - **Workforce review over OAuth.** If you connect through OAuth, `metrx_get_workforce_review` reviews your own org by default. Pass `org=demo` to read the Northwind sample. API-key and keyless callers keep the old default, which is `demo`.
 
+## [0.7.0] - 2026-11-28
+
+### Added
+
+- **`metrx_get_team_scorecard`** (read). Your teams' AI-use figures. With no `team_id` it lists every team you may see, with the latest week's depth mix, tickets and pull requests shipped, the goal, and a 13-week shipped trend. With a `team_id` it gives that team's 13 weekly figures and its goal. It reports teams only, never a person. A team with fewer than 5 active people in a week is withheld that week. An owner, admin, member or read-only user sees every team; an employee sees only the teams they manage.
+- **`metrx_set_team_goal`** (write). Publishes a new version of a team's goal: the objective, the unit of work (`ticket` or `pull_request`), the weekly KPI target and an optional budget. Earlier versions stay as history. An owner, an admin or the team's manager may set it. An owner or admin also needs a live MCP admin grant (Settings, Security, 7 days) or a two-factor sign-in.
+- **`metrx_get_my_ai_work`** (read). Your own last 12 weeks: active days, tickets and pull requests shipped, your measured cost, your named items and your own split. It also shows your rights: whether you objected, any notice to acknowledge, and your suggestions. It is descriptive only, with no scores and no flags.
+
+### Notes
+
+- All three tools need a person signed in through the connector (OAuth). API keys never see them; they are listed in `MCP_OAUTH_ONLY_TOOLS`.
+- The tool list goes from 43 tools across 16 domains to 46 across 17. No existing tool's input changes.
+- The registry entry is 0.7.0-1, over npm 0.7.0.
+
 ## [0.6.5] - 2026-11-25
 
 ### Changed
