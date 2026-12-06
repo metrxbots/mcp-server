@@ -18,17 +18,21 @@ decides; Metrxbot records.
 2. Relay the queue header: how many items, how many snoozed, and whether
    the list is truncated.
 3. Go through the items in queue order. Each item has a `kind`; this
-   version of the plugin knows these seven:
+   version of the plugin knows these eleven:
 
-   | kind               | What the manager decides                                                                                           |
-   | ------------------ | ------------------------------------------------------------------------------------------------------------------ |
-   | `no_contract`      | Give this agent a job contract (draft one with `/metrx-desk:draft-job-contract`) or retire it.                     |
-   | `idle_agent`       | The agent has made no call for longer than the threshold: retire, combine into another agent, or keep and say why. |
-   | `proposal`         | A routing or model change with a measured trial behind it: approve or decline.                                     |
-   | `blocked_signal`   | A trial cannot run because a signal is missing: supply it or drop the trial.                                       |
-   | `cascade_approval` | A shadow sample finished: approve graduation to live traffic or hold.                                              |
-   | `breaker_ack`      | A breaker rolled an actuation back: acknowledge that you have seen it.                                             |
-   | `expiring_verdict` | Evidence is about to age out: act on it or let it expire.                                                          |
+   | kind                 | What the manager decides                                                                                                              |
+   | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+   | `no_contract`        | Give this agent a job contract (draft one with `/metrx-desk:draft-job-contract`) or retire it.                                        |
+   | `idle_agent`         | The agent has made no call for longer than the threshold: retire, combine into another agent, or keep and say why.                    |
+   | `proposal`           | A routing or model change with a measured trial behind it: approve or decline.                                                        |
+   | `blocked_signal`     | A trial cannot run because a signal is missing: supply it or drop the trial.                                                          |
+   | `cascade_approval`   | A shadow sample finished: approve graduation to live traffic or hold.                                                                 |
+   | `breaker_ack`        | A breaker rolled an actuation back: acknowledge that you have seen it.                                                                |
+   | `expiring_verdict`   | Evidence is about to age out: act on it or let it expire.                                                                             |
+   | `overlap`            | Two agents share most of their tasks: combine them (an agent-merge trial is not yet available; the decision is recorded without one). |
+   | `reviewer_low_catch` | A reviewer rarely catches anything: review less or keep the reviewer and say why.                                                     |
+   | `retry_loop`         | An agent takes many calls on some tasks: route or cap them.                                                                           |
+   | `review_reduction`   | The outputs rarely need correction: review a sample instead of all.                                                                   |
 
    For a kind not in this table, relay the item's `title`, `detail` and
    `evidence_link` as given and say the plugin does not yet know this kind.

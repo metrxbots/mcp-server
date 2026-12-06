@@ -80,6 +80,11 @@ export const MCP_TOOLS_BY_DOMAIN = {
     'check_vendor_bill',
     'cost_per_resolution',
     'record_decision',
+    // PR 2: the lean-org draft (pure, public) and the stored weekly pack (write).
+    'design_lean_org',
+    'create_review_pack',
+    // PR 4: the measured agent graph (read).
+    'get_org_graph',
   ],
 } as const satisfies Record<string, readonly string[]>;
 
@@ -189,6 +194,9 @@ export const MCP_TOOL_SCOPES: Record<string, McpToolScope> = {
   check_vendor_bill: 'read',
   cost_per_resolution: 'read',
   record_decision: 'write',
+  design_lean_org: 'read',
+  create_review_pack: 'write',
+  get_org_graph: 'read',
   // self. OAuth-only: no API key can call it (the routes refuse keys), so the
   // scope is the uniform-axis placeholder, never presented to a key holder.
   get_my_access: 'read',
@@ -251,6 +259,7 @@ const PUBLIC_TOOLS = [
   'draft_job_contract',
   'check_vendor_bill',
   'cost_per_resolution',
+  'design_lean_org',
 ] as const;
 
 export const MCP_TOOL_AUTH: Record<McpToolName, McpToolAuthMode> = Object.fromEntries(
@@ -333,6 +342,9 @@ export const WORKFORCE_TOOL_SET: ReadonlySet<McpToolName> = new Set<McpToolName>
   'check_vendor_bill',
   'cost_per_resolution',
   'record_decision',
+  'design_lean_org',
+  'create_review_pack',
+  'get_org_graph',
   'get_job_contract',
   'set_job_contract',
   'get_decision_queue',

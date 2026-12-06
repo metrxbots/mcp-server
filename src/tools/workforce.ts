@@ -1,7 +1,7 @@
 /**
  * Workforce Tools — the manager's desk (plan §2, PR 1).
  *
- * Six tools over the api/v1 desk routes:
+ * Eight tools over the api/v1 desk routes (PR 2 adds design_lean_org and create_review_pack):
  *   - get_workforce_review  → GET  /v1/workforce-review        (public for org=demo;
  *                                                               org=me needs a read key)
  *   - get_scorecard         → GET  /v1/agents/{key}/scorecard  (read key)
@@ -9,8 +9,11 @@
  *   - check_vendor_bill     → POST /v1/vendor-bill/check       (public: pure function)
  *   - cost_per_resolution   → POST /v1/cost-per-resolution     (public: pure function)
  *   - record_decision       → POST /v1/agents/{key}/decisions  (write key)
+ *   - design_lean_org       → POST /v1/org-design/draft        (public: pure function)
+ *   - create_review_pack    → POST /reports/workforce-review    (write key; stores a pack)
+ *   - get_org_graph         → GET  /v1/org-graph               (read key; PR 4)
  *
- * The public four answer with no key on BOTH transports: the hosted endpoint
+ * The public five answer with no key on BOTH transports: the hosted endpoint
  * (an in-process keyless client) and `npx @metrxbot/mcp-server --demo`
  * (HttpKeylessClient over the same routes). Which tool needs a key is declared
  * in MCP_TOOL_AUTH (tool-registry-facts.ts), not inferred here.
@@ -99,6 +102,9 @@ export const WORKFORCE_REVIEW_PATH = '/v1/workforce-review';
 export const CONTRACT_DRAFT_PATH = '/v1/contracts/draft';
 export const VENDOR_BILL_CHECK_PATH = '/v1/vendor-bill/check';
 export const COST_PER_RESOLUTION_PATH = '/v1/cost-per-resolution';
+export const ORG_DESIGN_DRAFT_PATH = '/v1/org-design/draft';
+export const REVIEW_PACK_PATH = '/reports/workforce-review';
+export const ORG_GRAPH_PATH = '/v1/org-graph';
 export const scorecardPath = (agentKey: string): string =>
   `/v1/agents/${encodeURIComponent(agentKey)}/scorecard`;
 export const decisionsPath = (agentKey: string): string =>
@@ -147,6 +153,21 @@ export const WorkforceReviewInput = workforceReviewInput('key');
 
 export const ScorecardInput = {
   agent_key: AGENT_KEY.describe('The agent_key you registered (not the row id).'),
+};
+
+export const OrgGraphInput = {
+  days: z
+    .number()
+    .int()
+    .min(1)
+    .max(90)
+    .optional()
+    .describe(
+      'Days of folded edges to read (default 30, max 90; never longer than your plan keeps).'
+    ),
+  agent_key: AGENT_KEY.optional().describe(
+    'Only the edges that touch this agent (its callers, the agents it calls, its loops).'
+  ),
 };
 
 export const CONTRACT_TEMPLATES = [
@@ -296,6 +317,107 @@ export const CostPerResolutionInput = {
     .optional()
     .describe(
       'All conversations the agent handled in the period; adds the billed-resolution share.'
+    ),
+};
+
+const CALLS_PER_TASK = z
+  .object({
+    median: z.number().min(0).max(100_000),
+    p90: z.number().min(0).max(100_000),
+    tasks: z.number().int().min(0).max(1_000_000_000),
+    total_calls: z.number().int().min(0).max(1_000_000_000).optional(),
+  })
+  .strict();
+
+const ORG_DESIGN_AGENT = z
+  .object({
+    key: noNul(AGENT_KEY).describe('The agent_key (any label you use for the agent).'),
+    job: noNul(z.string().trim().max(500)).optional().describe('What the agent is for.'),
+    monthly_spend_usd: z.number().min(0).max(100_000_000).optional(),
+    tasks: z.number().int().min(0).max(1_000_000_000).optional().describe('Tasks in the period.'),
+    events: z
+      .number()
+      .int()
+      .min(0)
+      .max(1_000_000_000)
+      .optional()
+      .describe('Billable calls in the period.'),
+    idle_days: z.number().int().min(0).max(3650).optional().describe('Days since its last call.'),
+    has_contract: z.boolean().optional(),
+    calls_per_task: CALLS_PER_TASK.optional(),
+    reviewers: z
+      .array(
+        z
+          .object({
+            id: noNul(AGENT_KEY),
+            reviewed: z.number().int().min(0).max(1_000_000_000),
+            corrected: z.number().int().min(0).max(1_000_000_000),
+          })
+          .strict()
+      )
+      .max(50)
+      .optional(),
+    human_baseline_usd_per_review: z.number().min(0).max(1_000_000).optional(),
+    shared_task_share_with: z
+      .array(
+        z
+          .object({
+            agent_key: noNul(AGENT_KEY),
+            shared_tasks: z.number().int().min(0).max(1_000_000_000),
+          })
+          .strict()
+      )
+      .max(100)
+      .optional()
+      .describe('Other agents in this list that worked the same tasks, with the shared count.'),
+  })
+  .strict();
+
+export const DesignLeanOrgInput = {
+  agents: z
+    .array(ORG_DESIGN_AGENT)
+    .min(1)
+    .max(100)
+    .describe(
+      'Your own agents, with whatever you know about each; every field but key is optional.'
+    ),
+  period_days: z
+    .number()
+    .int()
+    .min(1)
+    .max(366)
+    .optional()
+    .describe('Days the counts cover (default 30); scales money to a month.'),
+  thresholds: z
+    .object({
+      idle_days: z.number().int().min(1).max(3650).optional(),
+      overlap_min_ratio: z.number().min(0.05).max(1).optional(),
+      overlap_min_shared: z.number().int().min(1).max(1_000_000).optional(),
+      review_min_n: z.number().int().min(1).max(1_000_000).optional(),
+      reviewer_max_catch_pct: z.number().min(0).max(100).optional(),
+      retry_min_tasks: z.number().int().min(1).max(1_000_000).optional(),
+      retry_p90_multiple: z.number().min(1).max(100).optional(),
+    })
+    .strict()
+    .optional()
+    .describe("Override the review's bars for your own org; the defaults are the review's."),
+};
+
+export const CreateReviewPackInput = {
+  idempotency_key: z
+    .string()
+    .trim()
+    .min(1)
+    .max(121)
+    .optional()
+    .describe(
+      'Optional, up to 121 characters. Retrying with the same key returns the first pack (and its link state) instead of a second one.'
+    ),
+  share: z
+    .boolean()
+    .optional()
+    .describe(
+      'Default false: the pack is stored with no public link. Pass true to also mint the share page and the xlsx download link.'
     ),
 };
 
@@ -483,6 +605,84 @@ export function registerWorkforceTools(
       const result = await client.post<unknown>(COST_PER_RESOLUTION_PATH, args ?? {});
       if (result.error || result.data === undefined) {
         return routeError('cost_per_resolution', result);
+      }
+      return okResult(result.data);
+    }
+  );
+
+  server.registerTool(
+    'design_lean_org',
+    {
+      title: 'Design Lean Org',
+      description:
+        'Draft a leaner organization from your own agent list: which agents to merge ' +
+        '(they share most of their tasks), retire (idle), put under a job contract, ' +
+        'review less, or look at for retry loops, each with the rule it came from and ' +
+        'the bar it cleared (the same bars the workforce review uses). Every dollar is ' +
+        'labelled advisory because it comes from the figures you enter, and the whole ' +
+        'draft is labelled proposal-not-measured. A pure function over your input: ' +
+        'reads nothing, stores nothing, needs no key.',
+      inputSchema: DesignLeanOrgInput,
+      annotations: { ...PURE },
+    },
+    async (args: Record<string, unknown>) => {
+      const result = await client.post<unknown>(ORG_DESIGN_DRAFT_PATH, args ?? {});
+      if (result.error || result.data === undefined) {
+        return routeError('design_lean_org', result);
+      }
+      return okResult(result.data);
+    }
+  );
+
+  server.registerTool(
+    'create_review_pack',
+    {
+      title: 'Create Review Pack',
+      description:
+        "Build this week's workforce review pack for your own org from live figures and " +
+        'store it: returns the pack id, the as-of time, the pack hash and whether rules ' +
+        'b, c, e, f were read live (org_changes). The newest 12 packs are kept. No public ' +
+        'link is made unless you pass share:true, which also returns the share page url and ' +
+        'the xlsx url. Pass idempotency_key to make a retry return the first pack instead ' +
+        'of a second one.',
+      inputSchema: CreateReviewPackInput,
+      annotations: { ...APPEND },
+    },
+    async (args: { idempotency_key?: string; share?: boolean }) => {
+      // share is sent explicitly: the tool's default (no public link) is the
+      // tool's own contract, not something left to the server's credential read.
+      const result = await client.post<Record<string, unknown>>(REVIEW_PACK_PATH, {
+        ...(args?.idempotency_key ? { idempotency_key: args.idempotency_key } : {}),
+        share: args?.share ?? false,
+      });
+      if (result.error || result.data === undefined) {
+        return routeError('create_review_pack', result);
+      }
+      return okResult(result.data);
+    }
+  );
+
+  server.registerTool(
+    'get_org_graph',
+    {
+      title: 'Get Agent Org Graph',
+      description:
+        'Which agent hands work to which, measured from spans: each edge is the calls one ' +
+        'agent made into another and the receiving agent’s LLM cost in them; loops lists ' +
+        'agents that hand work out and get it back in the same trace (A to B to A) with ' +
+        'the cost of the returns. Inferred edges are agents that worked the same tasks with ' +
+        'no measured hand-off: no direction and no money. Edges come from a nightly fold, ' +
+        'so today is not included. Pass agent_key for one agent’s neighbours.',
+      inputSchema: OrgGraphInput,
+      annotations: { ...READ_ONLY },
+    },
+    async (args: { days?: number; agent_key?: string }) => {
+      const params: Record<string, string | number> = {};
+      if (args?.days) params.days = args.days;
+      if (args?.agent_key) params.agent_key = args.agent_key;
+      const result = await client.get<unknown>(ORG_GRAPH_PATH, params);
+      if (result.error || result.data === undefined) {
+        return routeError('get_org_graph', result);
       }
       return okResult(result.data);
     }

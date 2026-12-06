@@ -32,6 +32,7 @@ export const PUBLIC_V1_PATHS = [
   '/v1/contracts/draft',
   '/v1/vendor-bill/check',
   '/v1/cost-per-resolution',
+  '/v1/org-design/draft',
 ] as const;
 
 function isPublicPath(path: string): boolean {

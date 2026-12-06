@@ -226,7 +226,10 @@ async function runDemoServer(): Promise<void> {
     `  ${DIM}metrx_cost_per_resolution${RESET}   the two numbers on a per-resolution vendor bill`
   );
   console.error(
-    `  ${DIM}metrx_check_vendor_bill${RESET}     reconcile a per-resolution vendor bill\n`
+    `  ${DIM}metrx_check_vendor_bill${RESET}     reconcile a per-resolution vendor bill`
+  );
+  console.error(
+    `  ${DIM}metrx_design_lean_org${RESET}       draft a leaner agent organization from your own list\n`
   );
   console.error(`  ${DIM}The full registry (${mcpToolSummary()}) needs an API key:${RESET}`);
   console.error(`  ${DIM}$ npx @metrxbot/mcp-server --auth${RESET}\n`);
