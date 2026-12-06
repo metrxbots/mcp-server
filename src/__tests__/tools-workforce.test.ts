@@ -17,6 +17,9 @@ import {
   CONTRACT_DRAFT_PATH,
   VENDOR_BILL_CHECK_PATH,
   COST_PER_RESOLUTION_PATH,
+  ORG_DESIGN_DRAFT_PATH,
+  REVIEW_PACK_PATH,
+  ORG_GRAPH_PATH,
   scorecardPath,
   decisionsPath,
 } from '../../dist/tools/workforce';
@@ -57,7 +60,7 @@ function parseDoc(result: { content: Array<{ text: string }> }): any {
 }
 
 describe('Workforce tools registration', () => {
-  it('registers exactly the five desk tools, matching the SSOT domain list', () => {
+  it('registers exactly the desk tools, matching the SSOT domain list', () => {
     const server = createMockServer();
     registerWorkforceTools(server as any, createMockClient() as any);
     const names = (server.registerTool as any).mock.calls.map(([n]: [string]) => n).sort();
@@ -70,10 +73,15 @@ describe('Workforce tools registration', () => {
     const configs = Object.fromEntries(
       (server.registerTool as any).mock.calls.map(([n, c]: [string, any]) => [n, c])
     );
-    for (const n of ['get_workforce_review', 'get_scorecard']) {
+    for (const n of ['get_workforce_review', 'get_scorecard', 'get_org_graph']) {
       expect(configs[n].annotations.readOnlyHint, n).toBe(true);
     }
-    for (const n of ['draft_job_contract', 'check_vendor_bill', 'cost_per_resolution']) {
+    for (const n of [
+      'draft_job_contract',
+      'check_vendor_bill',
+      'cost_per_resolution',
+      'design_lean_org',
+    ]) {
       expect(configs[n].annotations.readOnlyHint, n).toBe(true);
       expect(configs[n].annotations.openWorldHint, n).toBe(false);
     }
@@ -116,6 +124,22 @@ describe('Workforce tool paths and pass-through', () => {
     );
     expect(result.isError).toBeFalsy();
     expect(parseDoc(result)).toEqual({ org: 'demo', period: { start: 'a', end: 'b' } });
+  });
+
+  it('get_org_graph GETs the org-graph route with only the params given (key tool, read scope)', async () => {
+    const server = createMockServer();
+    const client = createMockClient();
+    client.get.mockResolvedValueOnce({ data: { edges: [], loops: [] } });
+    registerWorkforceTools(server as any, client as any);
+    const h = handlerFor(server, 'get_org_graph');
+    const result = await h({});
+    expect(client.get).toHaveBeenLastCalledWith(ORG_GRAPH_PATH, {});
+    expect(parseDoc(result)).toEqual({ edges: [], loops: [] });
+    await h({ days: 14, agent_key: 'triage' });
+    expect(client.get).toHaveBeenLastCalledWith(ORG_GRAPH_PATH, { days: 14, agent_key: 'triage' });
+    expect(ORG_GRAPH_PATH).toBe('/v1/org-graph');
+    expect(MCP_TOOL_AUTH.get_org_graph).toBe('key');
+    expect(MCP_TOOL_SCOPES.get_org_graph).toBe('read');
   });
 
   it('get_scorecard encodes the agent key into the path', async () => {
@@ -220,6 +244,44 @@ describe('Workforce tool paths and pass-through', () => {
     );
   });
 
+  it('design_lean_org POSTs the pure route with the agent list and is public', async () => {
+    const server = createMockServer();
+    const client = createMockClient();
+    registerWorkforceTools(server as any, client as any);
+    const agents = [{ key: 'a', idle_days: 20 }];
+    await handlerFor(server, 'design_lean_org')({ agents });
+    expect(client.post).toHaveBeenCalledWith(ORG_DESIGN_DRAFT_PATH, { agents });
+    expect(ORG_DESIGN_DRAFT_PATH).toBe('/v1/org-design/draft');
+    expect(MCP_TOOL_AUTH.design_lean_org).toBe('public');
+    expect(MCP_TOOL_SCOPES.design_lean_org).toBe('read');
+  });
+
+  it('create_review_pack POSTs the stored-pack route, needs a write key and passes idempotency_key', async () => {
+    const server = createMockServer();
+    const client = createMockClient();
+    registerWorkforceTools(server as any, client as any);
+    await handlerFor(server, 'create_review_pack')({ idempotency_key: 'pack-2026-12' });
+    // No public link unless the caller asks for one.
+    expect(client.post).toHaveBeenCalledWith(REVIEW_PACK_PATH, {
+      idempotency_key: 'pack-2026-12',
+      share: false,
+    });
+    await handlerFor(server, 'create_review_pack')({ share: true });
+    expect(client.post).toHaveBeenLastCalledWith(REVIEW_PACK_PATH, { share: true });
+    expect(REVIEW_PACK_PATH).toBe('/reports/workforce-review');
+    expect(MCP_TOOL_AUTH.create_review_pack).toBe('key');
+    expect(MCP_TOOL_SCOPES.create_review_pack).toBe('write');
+    const cfg = (server.registerTool as any).mock.calls.find(
+      ([n]: [string]) => n === 'create_review_pack'
+    )[1];
+    expect(cfg.annotations.readOnlyHint).toBe(false);
+    expect(cfg.description).toMatch(/No public\s+link is made unless you pass share:true/);
+    // The route stores `client:<key>` in a 128-character column: 121 is the longest key.
+    const input = z.object(cfg.inputSchema);
+    expect(input.safeParse({ idempotency_key: 'x'.repeat(121) }).success).toBe(true);
+    expect(input.safeParse({ idempotency_key: 'x'.repeat(122) }).success).toBe(false);
+  });
+
   it('record_decision POSTs the decisions route for the agent', async () => {
     const server = createMockServer();
     const client = createMockClient();
@@ -294,13 +356,14 @@ describe('Workforce tool paths and pass-through', () => {
 });
 
 describe('HttpKeylessClient (stdio --demo)', () => {
-  it('the public path list is exactly the four keyless desk routes', () => {
+  it('the public path list is exactly the five keyless desk routes', () => {
     expect([...PUBLIC_V1_PATHS].sort()).toEqual(
       [
         WORKFORCE_REVIEW_PATH,
         CONTRACT_DRAFT_PATH,
         VENDOR_BILL_CHECK_PATH,
         COST_PER_RESOLUTION_PATH,
+        ORG_DESIGN_DRAFT_PATH,
       ].sort()
     );
   });

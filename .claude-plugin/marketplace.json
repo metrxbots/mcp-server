@@ -13,7 +13,7 @@
       "name": "metrx-desk",
       "source": "./packages/metrx-desk-plugin",
       "description": "The Metrx manager's desk: workforce review with labelled numbers, job contracts, vendor bill check, weekly decisions. The sample review needs no account.",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "author": {
         "name": "Metrx",
         "url": "https://metrxbot.com"

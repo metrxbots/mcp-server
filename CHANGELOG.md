@@ -13,6 +13,25 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Changed
 - **Workforce review over OAuth.** If you connect through OAuth, `metrx_get_workforce_review` reviews your own org by default. Pass `org=demo` to read the Northwind sample. API-key and keyless callers keep the old default, which is `demo`.
 
+## [0.8.0] - 2026-12-05
+
+### Added
+
+- **`metrx_design_lean_org`** (read, public). Drafts a leaner agent organization from an agent list you pass in: which agents to merge (they share most of their tasks), retire (idle), put under a job contract, review less, or check for retry loops. Each suggestion names the rule it came from and the bar it cleared, the same bars the workforce review uses. Every dollar is labelled advisory and the whole draft is labelled proposal-not-measured. It reads nothing and stores nothing, so it answers without a key (`POST /v1/org-design/draft`). From manager's desk PR 2 (#695).
+- **`metrx_create_review_pack`** (write). Builds and stores this week's workforce review pack for your own org from live figures, and returns the pack id, the as-of time, the pack hash and whether the org-change rules were read live. The newest 12 packs are kept. No public link is made unless you pass `share: true`, which also returns the share page and xlsx links. `idempotency_key` makes a retry return the first pack. From #695.
+- **`metrx_get_org_graph`** (read). Which agent hands work to which, measured from spans: each edge is the calls one agent made into another and the receiving agent's LLM cost in them, plus loops (A to B to A) with the cost of the returns. Inferred edges (agents that worked the same tasks with no measured hand-off) carry no direction and no money. Edges come from a nightly fold, so today is not included. `days` (default 30, max 90) and `agent_key` narrow it. From manager's desk PR 4 (#696).
+
+### Changed
+
+- The keyless demo banner lists `metrx_design_lean_org` with the other public desk tools.
+- The bundled `metrx-desk` plugin entry in `.claude-plugin/marketplace.json` is 0.2.0.
+- `LICENSE` names Ceta Partners LLC as the copyright holder (#693).
+
+### Notes
+
+- The tool list goes from 46 tools across 17 domains to 49 across 17. The three new tools are in the workforce set; none is OAuth-only. No existing tool's input changes.
+- The registry entry is 0.8.0-1, over npm 0.8.0.
+
 ## [0.7.0] - 2026-11-28
 
 ### Added
